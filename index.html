@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Video Generator - Instant Videos from Text</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .glass {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .loading-spinner {
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s ease-in-out infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .progress-bar {
+            background: rgba(255,255,255,.2);
+            height: 8px;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            background: linear-gradient(90deg, #4ade80, #10b981);
+            height: 100%;
+            transition: width 0.3s ease;
+        }
+    </style>
+</head>
+<body class="min-h-screen gradient-bg text-white">
+    <!-- Header -->
+    <header class="py-6 px-4 md:px-8">
+        <div class="max-w-6xl mx-auto flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
+                    <i class="fas fa-video text-2xl"></i>
+                </div>
+                <h1 class="text-2xl md:text-3xl font-bold">AI Video Generator</h1>
+            </div>
+            <div class="flex items-center space-x-4 text-sm">
+                <span id="credits">100 credits</span>
+                <button class="px-4 py-2 bg-white/20 hover:bg-white/30 rounded-xl backdrop-blur-sm transition-all duration-200">
+                    <i class="fas fa-crown mr-1"></i>Upgrade
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <div class="max-w-6xl mx-auto px-4 md:px-8 pb-12">
+        <!-- Main Generator -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+            <!-- Input Panel -->
+            <div class="glass rounded-3xl p-8 lg:p-12">
+                <h2 class="text-3xl font-bold mb-6 flex items-center">
+                    <i class="fas fa-magic mr-3 text-2xl"></i>Create Video
+                </h2>
+                
+                <!-- Prompt Input -->
+                <div class="mb-6">
+                    <label class="block text-sm font-medium mb-2">Video Prompt</label>
+                    <textarea 
+                        id="prompt" 
+                        rows="4" 
+                        placeholder="Describe your video... e.g., 'A majestic dragon flying over a futuristic city at sunset with epic orchestral music'"
+                        class="w-full p-4 bg-white/10 border border-white/20 rounded-2xl focus:outline-none focus:ring-2 focus:ring-white/30 resize-vertical text-white placeholder-white/70"
+                    ></textarea>
+                </div>
+
+                <!-- Voice Selection -->
+                <div class="mb-6">
+                    <label class="block text-sm font-medium mb-2">AI Voice</label>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                        <button class="voice-btn p-3 rounded-xl bg-white/10 hover:bg-white/20 transition-all duration-200 flex items-center space-x-2" data-voice="alloy">
+                            <i class="fas fa-microphone"></i>
+                            <span>Alloy</span>
+                        </button>
+                        <button class="voice-btn p-3 rounded-xl bg-white/10 hover:bg-white/20 transition-all duration-200 flex items-center space-x-2" data-voice="echo">
+                            <i class="fas fa-microphone"></i>
+                            <span>Echo</span>
+                        </button>
+                        <button class="voice-btn p-3 rounded-xl bg-white/10 hover:bg-white/20 transition-all duration-200 flex items-center space-x-2" data-voice="fable">
+                            <i class="fas fa-microphone"></i>
+                            <span>Fable</span>
+                        </button>
+                        <button class="voice-btn p-3 rounded-xl bg-white/10 hover:bg-white/20 transition-all duration-200 flex items-center space-x-2" data-voice="onyx">
+                            <i class="fas fa-microphone"></i>
+                            <span>Onyx</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Settings -->
+                <div class="grid grid-cols-2 gap-4 mb-8">
+                    <div>
+                        <label class="block text-sm font-medium mb-2 flex items-center">
+                            <input type="checkbox" id="music" checked class="mr-2 w-4 h-4">
+                            Background Music
+                        </label>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-2 flex items-center">
+                            <input type="checkbox" id="subtitles" checked class="mr-2 w-4 h-4">
+                            Auto Subtitles
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Generate Button -->
+                <button 
+                    id="generateBtn" 
+                    class="w-full bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white font-bold py-5 px-6 rounded-2xl text-lg shadow-2xl hover:shadow-purple-500/25 transition-all duration-300 transform hover:-translate-y-1 flex items-center justify-center space-x-3"
+                >
+                    <i class="fas fa-sparkles"></i>
+                    <span>Generate Video (10 credits)</span>
+                    <div class="loading-spinner hidden" id="btnSpinner"></div>
+                </button>
+            </div>
+
+            <!-- Preview Panel -->
+            <div class="space-y-6">
+                <!-- Thumbnail Preview -->
+                <div class="glass rounded-3xl p-6">
+                    <h3 class="font-bold mb-4 flex items-center">
+                        <i class="fas fa-image mr-2"></i>AI Thumbnail
+                    </h3>
+                    <div id="thumbnailPreview" class="w-full h-48 md:h-64 bg-gradient-to-br from-gray-800 to-gray-900 rounded-2xl flex items-center justify-center text-gray-500 overflow-hidden">
+                        <div class="text-center">
+                            <i class="fas fa-image text-4xl mb-2"></i>
+                            <p>Thumbnail will appear here</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Video Preview -->
+                <div class="glass rounded-3xl p-6">
+                    <h3 class="font-bold mb-4 flex items-center">
+                        <i class="fas fa-play-circle mr-2"></i>Generated Video
+                    </h3>
+                    <div id="videoPreview" class="w-full aspect-video bg-gradient-to-br from-gray-800 to-gray-900 rounded-2xl flex items-center justify-center text-gray-500 overflow-hidden">
+                        <div class="text-center">
+                            <i class="fas fa-video text-5xl mb-2"></i>
+                            <p>Your video will appear here</p>
+                        </div>
+                    </div>
+                    <div id="progressContainer" class="mt-6 hidden">
+                        <div class="progress-bar">
+                            <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+                        </div>
+                        <p class="text-sm mt-2 text-center" id="progressText">Preparing AI magic...</p>
+                    </div>
+                </div>
+
+                <!-- Download Buttons -->
+                <div id="downloadSection" class="glass rounded-3xl p-6 hidden">
+                    <h3 class="font-bold mb-4">Ready to Download!</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <button class="download-btn flex items-center justify-center space-x-2 bg-green-500 hover:bg-green-600 p-4 rounded-2xl font-bold transition-all duration-200" data-type="video">
+                            <i class="fas fa-download"></i>
+                            <span>Download Video (MP4)</span>
+                        </button>
+                        <button class="download-btn flex items-center justify-center space-x-2 bg-blue-500 hover:bg-blue-600 p-4 rounded-2xl font-bold transition-all duration-200" data-type="thumbnail">
+                            <i class="fas fa-image"></i>
+                            <span>Download Thumbnail (PNG)</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- History -->
+        <div class="glass rounded-3xl p-8 mt-12">
+            <h2 class="text-2xl font-bold mb-6">Recent Videos</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4" id="history">
+                <!-- History items will be populated here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Demo AI APIs (Replace with real API keys)
+        const API_CONFIG = {
+            // Get free API keys from:
+            // RunwayML: https://runwayml.com/
+            // ElevenLabs: https://elevenlabs.io/
+            // Replicate: https://replicate.com/
+            RUNWAY_API_KEY: 'your-runway-api-key',
+            ELEVENLABS_API_KEY: 'your-elevenlabs-api-key',
+            REPLICATE_API_KEY: 'your-replicate-api-key'
+        };
+
+        // State
+        let currentVoice = 'alloy';
+        let isGenerating = false;
+
+        // DOM Elements
+        const promptInput = document.getElementById('prompt');
+        const generateBtn = document.getElementById('generateBtn');
+        const thumbnailPreview = document.getElementById('thumbnailPreview');
+        const videoPreview = document.getElementById('videoPreview');
+        const progressContainer = document.getElementById('progressContainer');
+        const progressFill = document.getElementById('progressFill');
+        const progressText = document.getElementById('progressText');
+        const downloadSection = document.getElementById('downloadSection');
+        const history = document.getElementById('history');
+
+        // Voice selection
+        document.querySelectorAll('.voice-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.voice-btn').forEach(b => b.classList.remove('bg-white/30', 'ring-2', 'ring-white/50'));
+                btn.classList.add('bg-white/30', 'ring-2', 'ring-white/50');
+                currentVoice = btn.dataset.voice;
+            });
+        });
+
+        // Generate button
+        generateBtn.addEventListener('click', async () => {
+            if (isGenerating || !promptInput.value.trim()) return;
+            
+            isGenerating = true;
+            generateBtn.disabled = true;
+            const btnText = generateBtn.querySelector('span');
+            const spinner = document.getElementById('btnSpinner');
+            
+            btnText.textContent = 'Generating...';
+            spinner.classList.remove('hidden');
+
+            try {
+                // Simulate AI generation process
+                await generateAIContent();
+            } catch (error) {
+                console.error('Generation failed:', error);
+                alert('Generation failed. Please try again.');
+            } finally {
+                isGenerating = false;
+                generateBtn.disabled = false;
+                btnText.textContent = 'Generate Video (10 credits)';
+                spinner.classList.add('hidden');
+            }
+        });
+
+        async function generateAIContent() {
+            const prompt = promptInput.value;
+
+            // Step 1: Generate thumbnail (30%)
+            progressContainer.classList.remove('hidden');
+            updateProgress(30, 'Generating AI thumbnail...');
+            const thumbnailUrl = await generateThumbnail(prompt);
+            showThumbnail(thumbnailUrl);
+
+            // Step 2: Generate voiceover (60%)
+            updateProgress(60, 'Creating AI voiceover...');
+            const audioUrl = await generateVoiceover(prompt);
+
+            // Step 3: Generate video (90%)
+            updateProgress(90, 'Rendering video with AI...');
+            const videoUrl = await generateVideo(prompt, audioUrl);
+
+            // Step 4: Complete (100%)
+            updateProgress(100, 'Ready! 🎉');
+            showVideo(videoUrl);
+            showDownloadSection();
+            addToHistory(prompt, thumbnailUrl, videoUrl);
+        }
+
+        function updateProgress(percent, text) {
+            progressFill.style.width = `${percent}%`;
+            progressText.textContent = text;
+        }
+
+        async function generateThumbnail(prompt) {
+            // Use Replicate API for image generation (Stable Diffusion)
+            return new Promise((resolve) => {
+                setTimeout(() => {
+                    // Demo thumbnail (replace with real API call)
+                    const img = new Image();
+                    img.src = `https://picsum.photos/seed/${prompt.slice(0,20)}/400/300?random=${Date.now()}`;
+                    img.onload = () => {
+                        thumbnailPreview.innerHTML = '';
+                        thumbnailPreview.appendChild(img);
+                        resolve(img.src);
+                    };
+                }, 1500);
+            });
+        }
+
+        async function generateVoiceover(prompt) {
+            // Use ElevenLabs API
+            return new Promise((resolve) => {
+                setTimeout(() => {
+                    // Demo audio URL
+                    resolve('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAo');
+                }, 2000);
+            });
+        }
+
+        async function generateVideo(prompt, audioUrl) {
+            // Use RunwayML Gen-2 or Replicate for video
+            return new Promise((resolve) => {
+                setTimeout(() => {
+                    // Demo video URL
+                    const videoUrl = `https://sample-videos.com/zip/10/mp4/SampleVideo_1280x720_1mb.mp4`;
+                    resolve(videoUrl);
+                }, 4000);
+            });
+        }
+
+        function showThumbnail(url) {
+            const img = document.createElement('img');
+            img.src = url;
+            img.className = 'w-full h-48 md:h-64 object-cover rounded-2xl';
+            thumbnailPreview.innerHTML = '';
+            thumbnailPreview.appendChild(img);
+        }
+
+        function showVideo(url) {
+            const video = document.createElement('video');
+            video.src = url;
+            video.controls = true;
+            video.autoplay = true;
+            video.muted = false;
+            video.className = 'w-full aspect-video rounded-2xl';
+            videoPreview.innerHTML = '';
+            videoPreview.appendChild(video);
+        }
+
+        function showDownloadSection() {
+            downloadSection.classList.remove('hidden');
+        }
+
+        function addToHistory(prompt, thumbUrl, videoUrl) {
+            const historyItem = document.createElement('div');
+            historyItem.className = 'group cursor-pointer p-4 rounded-2xl hover:bg-white/10 transition-all duration-200';
+            historyItem.innerHTML = `
+                <div class="aspect-video bg-gray-800 rounded-xl overflow-hidden mb-2">
+                    <img src="${thumbUrl}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                </div>
+                <p class="text-sm line-clamp-2 font-medium">${prompt}</p>
+            `;
+            historyItem.onclick = () => {
+                promptInput.value = prompt;
+                showThumbnail(thumbUrl);
+                showVideo(videoUrl);
+            };
+            history.insertBefore(historyItem, history.firstChild);
+        }
+
+        // Download handlers
+        document.addEventListener('click', (e) => {
+            if (e.target.closest('.download-btn')) {
+                const type = e.target.closest('.download-btn').dataset.type;
+                if (type === 'video') {
+                    downloadVideo();
+                } else {
+                    downloadThumbnail();
+                }
+            }
+        });
+
+        function downloadVideo() {
+            const video = videoPreview.querySelector('video');
+            const a = document.createElement('a');
+            a.href = video.src;
+            a.download = `ai-video-${Date.now()}.mp4`;
+            a.click();
+        }
+
+        function downloadThumbnail() {
+            const img = thumbnailPreview.querySelector('img');
+            const a = document.createElement('a');
+            a.href = img.src;
+            a.download = `thumbnail-${Date.now()}.png`;
+            a.click();
+        }
+
+        // Animate on load
+        window.addEventListener('load', () => {
+            document.body.style.opacity = '0';
+            document.body.style.transition = 'opacity 0.5s';
+            setTimeout(() => {
+                document.body.style.opacity = '1';
+            }, 100);
+        });
+    </script>
+</body>
+</html>
